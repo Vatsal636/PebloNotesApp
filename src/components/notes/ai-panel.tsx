@@ -145,7 +145,7 @@ export function AIPanel({ noteId, contentLength, outputs, onApplyTitle }: AIPane
                 </div>
               )}
 
-              {output.type === "OTHER" && output.structuredJson && (
+              {output.type === "OTHER" && !!output.structuredJson && (
                 <div className="space-y-4">
                   {(output.structuredJson as AIResultAll).suggested_title && (
                     <div className="flex flex-col gap-1">
