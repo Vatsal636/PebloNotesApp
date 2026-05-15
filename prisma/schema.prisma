@@ -1,0 +1,159 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// NextAuth Models
+model Account {
+  id                 String  @id @default(cuid())
+  userId             String  @map("user_id")
+  type               String
+  provider           String
+  providerAccountId  String  @map("provider_account_id")
+  refresh_token      String? @db.Text
+  access_token       String? @db.Text
+  expires_at         Int?
+  token_type         String?
+  scope              String?
+  id_token           String? @db.Text
+  session_state      String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@map("accounts")
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique @map("session_token")
+  userId       String   @map("user_id")
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("sessions")
+}
+
+model User {
+  id            String    @id @default(cuid())
+  name          String?
+  email         String?   @unique
+  emailVerified DateTime? @map("email_verified")
+  image         String?
+  password      String?
+  accounts      Account[]
+  sessions      Session[]
+  notes         Note[]
+  activityLogs  ActivityLog[]
+  aiUsage       AIUsage[]
+  tags          Tag[]
+
+  @@map("users")
+}
+
+model VerificationToken {
+  identifier String
+  token      String
+  expires    DateTime
+
+  @@unique([identifier, token])
+  @@map("verification_tokens")
+}
+
+// Application Models
+model Note {
+  id            String    @id @default(cuid())
+  title         String
+  content       String    @db.Text
+  category      String?
+  isArchived    Boolean   @default(false)
+  isPublic      Boolean   @default(false)
+  publicSlug    String?   @unique
+  lastSavedAt   DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  userId        String
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tags          Tag[]
+  aiOutputs     AIOutput[]
+
+  @@map("notes")
+}
+
+model Tag {
+  id            String    @id @default(cuid())
+  name          String
+  userId        String
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  notes         Note[]
+
+  @@unique([name, userId])
+  @@map("tags")
+}
+
+enum AIType {
+  SUMMARY
+  ACTION_ITEMS
+  TITLE_SUGGESTION
+  OTHER
+}
+
+model AIOutput {
+  id             String    @id @default(cuid())
+  type           AIType
+  content        String    @db.Text
+  structuredJson Json?
+  createdAt      DateTime  @default(now())
+  noteId         String
+  note           Note      @relation(fields: [noteId], references: [id], onDelete: Cascade)
+
+  @@map("ai_outputs")
+}
+
+enum AIAction {
+  GENERATE_SUMMARY
+  EXTRACT_ACTION_ITEMS
+  SUGGEST_TITLE
+  OTHER
+}
+
+model AIUsage {
+  id            String    @id @default(cuid())
+  userId        String
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokensUsed    Int       @default(0)
+  action        AIAction
+  createdAt     DateTime  @default(now())
+
+  @@map("ai_usage")
+}
+
+enum ActivityAction {
+  NOTE_CREATED
+  NOTE_EDITED
+  NOTE_ARCHIVED
+  NOTE_DELETED
+  NOTE_SHARED
+  TAG_CREATED
+  TAG_DELETED
+  AI_GENERATED
+  OTHER
+}
+
+model ActivityLog {
+  id            String         @id @default(cuid())
+  userId        String
+  user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  action        ActivityAction
+  details       String?
+  createdAt     DateTime       @default(now())
+
+  @@map("activity_logs")
+}
